@@ -150,11 +150,12 @@ function setSt(t){st=t;document.querySelectorAll('[data-st]').forEach(e=>e.textC
 function needAuth(){setSt('☁ Tap to reconnect Drive')}
 function loadGIS(){return new Promise((res,rej)=>{if(window.google&&google.accounts&&google.accounts.oauth2)return res();const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=res;s.onerror=()=>rej(new Error('gis'));document.head.appendChild(s)})}
 function getToken(){if(okTok())return Promise.resolve(TOKEN);skipLock=true;
- return loadGIS().then(()=>new Promise((res,rej)=>{const c=google.accounts.oauth2.initTokenClient({client_id:CID,scope:SCOPE,
-  callback:r=>{skipLock=false;if(r.error)return rej(new Error(r.error));TOKEN=r.access_token;TEXP=Date.now()+(r.expires_in-120)*1000;res(TOKEN)},
+ return loadGIS().then(()=>new Promise((res,rej)=>{const c=google.accounts.oauth2.initTokenClient({client_id:CID,scope:SCOPE,hint:S.hint||undefined,
+  callback:r=>{skipLock=false;if(r.error)return rej(new Error(r.error));TOKEN=r.access_token;TEXP=Date.now()+(r.expires_in-120)*1000;res(TOKEN);if(!S.hint)getHint()},
   error_callback:e=>{skipLock=false;rej(new Error((e&&e.type)||'popup'))}});c.requestAccessToken({prompt:''})}))}
 async function gd(url,o){o=o||{};o.headers=Object.assign({},o.headers,{Authorization:'Bearer '+TOKEN});const r=await fetch(url,o);if(!r.ok){const e=new Error('drive '+r.status);e.status=r.status;throw e}return r}
 function mp(meta,blob,type){const b='almari'+Date.now();const body=new Blob(['--'+b+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n',JSON.stringify(meta),'\r\n--'+b+'\r\nContent-Type: '+(type||'application/octet-stream')+'\r\n\r\n',blob,'\r\n--'+b+'--']);return{body:body,ct:'multipart/related; boundary='+b}}
+async function getHint(){try{const r=await gd(DAPI+'/about?fields=user(emailAddress)');const j=await r.json();if(j.user&&j.user.emailAddress){S.hint=j.user.emailAddress;await setMeta('hint',S.hint)}}catch(e){}}
 async function listRemote(){let out=[],pt='';do{const r=await gd(DAPI+'/files?spaces=appDataFolder&pageSize=1000&fields=nextPageToken,files(id,name)'+(pt?'&pageToken='+pt:''));const j=await r.json();out=out.concat(j.files||[]);pt=j.nextPageToken}while(pt);return out}
 async function upCreate(name,blob,type){const m=mp({name:name,parents:['appDataFolder']},blob,type);return gd(UP+'?uploadType=multipart',{method:'POST',headers:{'Content-Type':m.ct},body:m.body})}
 async function upUpdate(id,blob,type){return gd(UP+'/'+id+'?uploadType=media',{method:'PATCH',headers:{'Content-Type':type},body:blob})}
@@ -182,7 +183,7 @@ async function connect(){try{setSt('☁ Connecting…');await getToken()}catch(e
  syncing=false;render()}
 function drive(){if(!S.drive)connect();else sync(true)}
 async function drivePull(){try{await getToken();const rem=await listRemote();const n=await pull(rem);render();const t=S.files.filter(x=>x.deleted).length;if(t)dlg({title:'Bring back deleted files?',msg:t+' file'+(t>1?'s are':' is')+' in Recently deleted. Restore '+(t>1?'them':'it')+' to the folders?',ok:'Restore'},async()=>{await restoreAllNow();render();queueSync()});else toast(n?'Restored '+n+' files':'Nothing new in Drive')}catch(e){toast('Couldn’t reach Google Drive')}}
-function driveOff(){dlg({title:'Turn off Drive backup?',msg:'Auto backup stops. Your files stay on this phone and in Drive.',ok:'Turn off',danger:1},async()=>{S.drive=false;await setMeta('drive',false);render()})}
+function driveOff(){dlg({title:'Turn off Drive backup?',msg:'Auto backup stops. Your files stay on this phone and in Drive.',ok:'Turn off',danger:1},async()=>{S.drive=false;await setMeta('drive',false);S.hint=null;await setMeta('hint',null);render()})}
 function driveBox(){return S.drive?'<p style="color:var(--mut);margin:0 0 12px" data-st="1">'+esc(st||'☁ Drive backup is on')+'</p><button class="btn" style="width:100%;margin-bottom:10px" data-a="drv">Back up now</button><button class="btn ghost" style="width:100%;margin-bottom:10px" data-a="drpull">Restore from Drive</button><button class="btn ghost bad2" style="width:100%" data-a="droff">Turn off Drive backup</button>':'<p style="color:var(--mut);margin:0 0 12px">Keep an automatic copy of your documents in your own Google Drive. Only Almari can see it.</p><button class="btn" style="width:100%" data-a="drv">Sign in with Google</button>'}
 async function rmFile(id){await del('files',id);S.del.push(id);await setMeta('del',S.del)}
 function askDrive(){const d=$('#dlg');d.innerHTML='<div class="box"><h3>Back up your documents?</h3><p>Sign in with Google to keep a safe copy in your own Google Drive. It updates by itself whenever you add or change something. Your files stay on this phone too.</p><button class="btn" style="width:100%;margin-bottom:10px" data-d="g">Sign in with Google</button><button class="btn ghost" style="width:100%" data-d="l">Use on this phone only</button></div>';d.style.display='flex';
@@ -215,5 +216,5 @@ function emptyTrash(){const t=S.files.filter(x=>x.deleted).length;dlg({title:'Em
 
 /* boot */
 (async()=>{try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
- const p=await get('meta','pin');pinHash=p&&p.v;await load();S.drive=!!(await mv('drive'));S.del=(await mv('del'))||[];S.last=await mv('last');S.asked=!!(await mv('asked'));lockUI(pinHash?'unlock':'set1')})();
+ const p=await get('meta','pin');pinHash=p&&p.v;await load();S.drive=!!(await mv('drive'));S.del=(await mv('del'))||[];S.last=await mv('last');S.asked=!!(await mv('asked'));S.hint=await mv('hint');lockUI(pinHash?'unlock':'set1')})();
 </script></body></html>
