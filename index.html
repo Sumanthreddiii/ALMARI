@@ -66,7 +66,7 @@ const DB=new Promise((res,rej)=>{try{const r=indexedDB.open('famvault',1);r.onup
 DB.catch(()=>{document.body.innerHTML='<p style="padding:24px">Storage is blocked in this browser. Open this link in Chrome or Safari, not in a private tab.</p>'});
 const tx=(s,m,fn)=>DB.then(d=>new Promise((res,rej)=>{const t=d.transaction(s,m),q=fn(t.objectStore(s));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)}));
 const getAll=s=>tx(s,'readonly',o=>o.getAll()),get=(s,k)=>tx(s,'readonly',o=>o.get(k)),put=(s,v)=>tx(s,'readwrite',o=>o.put(v)),del=(s,k)=>tx(s,'readwrite',o=>o.delete(k));
-const S={members:[],files:[],m:null,f:null,view:null};
+const S={members:[],files:[],m:null,f:null,view:null,drive:false,del:[],asked:false,last:null};
 let DL=null,pinHash=null,mode='unlock',pin='',first='',skipLock=false;
 try{window.claude&&window.claude.use('downloads').then(d=>{DL=d}).catch(()=>{})}catch(e){}
 async function load(){S.members=await getAll('members');S.files=await getAll('files')}
@@ -85,7 +85,7 @@ async function done(p){const h=await hash(p);
  else if(mode==='set1'){first=p;lockUI('set2')}
  else{if(p!==first)return lockUI('set1','PINs didn’t match. Start again.');pinHash=await hash(p);await put('meta',{k:'pin',v:pinHash});
   if(!S.members.length){await put('members',{id:'family',name:'Whole Family',rel:'Shared documents',family:true,folders:FAM.slice()});await load()}unlock()}}
-function unlock(){$('#lock').style.display='none';S.m=null;S.f=null;S.view=null;render()}
+function unlock(){$('#lock').style.display='none';S.m=null;S.f=null;S.view=null;render();afterUnlock()}
 function lock(){if(!pinHash)return;closeV();$('#dlg').style.display='none';lockUI('unlock')}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&!skipLock)lock()});
 window.addEventListener('focus',()=>setTimeout(()=>{skipLock=false},1500));
@@ -97,9 +97,9 @@ function dlg(o,cb){const d=$('#dlg');d.innerHTML='<div class="box"><h3>'+esc(o.t
 const LOGO='<svg width="40" height="46" viewBox="0 0 64 74" aria-hidden="true"><rect x="6" y="4" width="52" height="60" rx="5" fill="#2f6f62"/><path d="M32 4v60" stroke="#fff" stroke-opacity=".55" stroke-width="2"/><circle cx="26" cy="36" r="3" fill="#e0a100"/><circle cx="38" cy="36" r="3" fill="#e0a100"/><rect x="12" y="64" width="6" height="7" fill="#5d7570"/><rect x="46" y="64" width="6" height="7" fill="#5d7570"/></svg>';$('#ll').innerHTML=LOGO.replace('width="40" height="46"','width="64" height="74"');const hdr=(t,back,r)=>'<div class="hd">'+(!back&&t==='Almari'?LOGO:'')+(back?'<button class="ib" data-a="back" aria-label="Back">←</button>':'')+'<h1>'+esc(t)+'</h1>'+(r||'')+'</div>';
 const cnt=(m,f)=>S.files.filter(x=>x.m===m&&(f==null||x.folder===f)).length;
 function render(){const m=S.members.find(x=>x.id===S.m);let h='';
- if(S.view==='settings'){h=hdr('Settings',1)+'<div class="sec">Security</div><button class="btn ghost" style="width:100%;margin-bottom:10px" data-a="chpin">Change PIN</button><button class="btn ghost" style="width:100%" data-a="lock">Lock now</button><div class="sec">Backup</div><p style="color:var(--mut);margin:0 0 12px">Your files live only in this browser on this phone. Clearing browser data or resetting the phone erases them. Download a backup regularly and keep it safe.</p><button class="btn" style="width:100%;margin-bottom:10px" data-a="bk">Download backup</button><button class="btn ghost" style="width:100%" data-a="rs">Restore from backup</button>'}
+ if(S.view==='settings'){h=hdr('Settings',1)+'<div class="sec">Security</div><button class="btn ghost" style="width:100%;margin-bottom:10px" data-a="chpin">Change PIN</button><button class="btn ghost" style="width:100%" data-a="lock">Lock now</button><div class="sec">Google Drive</div>'+driveBox()+'<div class="sec">Backup file</div><p style="color:var(--mut);margin:0 0 12px">Your files live only in this browser on this phone. Clearing browser data or resetting the phone erases them. Download a backup regularly and keep it safe.</p><button class="btn" style="width:100%;margin-bottom:10px" data-a="bk">Download backup</button><button class="btn ghost" style="width:100%" data-a="rs">Restore from backup</button>'}
  else if(!m){const ms=[...S.members].sort((a,b)=>(b.family?1:0)-(a.family?1:0));
-  h=hdr('Almari',0,'<button class="ib" data-a="settings" aria-label="Settings">⚙</button>')+'<p style="margin:-6px 0 16px;color:var(--mut)">Mee kutumba patralu, okka chota</p><div class="grid">'+ms.map((x,i)=>'<button class="card" data-a="m" data-id="'+esc(x.id)+'"><span class="av" style="background:'+COL[i%6]+'">'+(x.family?'🏠':esc(x.name[0].toUpperCase()))+'</span><b>'+esc(x.name)+'</b><small>'+esc(x.rel||'')+' · '+cnt(x.id)+' files</small></button>').join('')+'<button class="card add" data-a="addm"><span style="font-size:30px">+</span>Add family member</button></div>'}
+  h=hdr('Almari',0,'<button class="ib" data-a="settings" aria-label="Settings">⚙</button>')+'<p style="margin:-6px 0 16px;color:var(--mut)">Mee kutumba patralu, okka chota</p>'+(S.drive?'<button class="btn ghost" style="width:100%;margin:0 0 14px;padding:8px;font-weight:500" data-a="drv" data-st="1">'+esc(st||'☁ Drive backup on')+'</button>':'')+'<div class="grid">'+ms.map((x,i)=>'<button class="card" data-a="m" data-id="'+esc(x.id)+'"><span class="av" style="background:'+COL[i%6]+'">'+(x.family?'🏠':esc(x.name[0].toUpperCase()))+'</span><b>'+esc(x.name)+'</b><small>'+esc(x.rel||'')+' · '+cnt(x.id)+' files</small></button>').join('')+'<button class="card add" data-a="addm"><span style="font-size:30px">+</span>Add family member</button></div>'}
  else if(!S.f){h=hdr(m.name,1)+'<div class="grid">'+m.folders.map(f=>'<button class="card fc" data-a="fol" data-id="'+esc(f)+'"><span class="e">'+ico(f)+'</span><b>'+esc(f)+'</b><small>'+cnt(m.id,f)+' files</small></button>').join('')+'<button class="card fc add" data-a="addf"><span style="font-size:30px">+</span>New folder</button></div><div class="foot"><button class="btn ghost" data-a="editm">Edit details</button>'+(m.family?'':'<button class="btn ghost bad2" data-a="delm">Delete member</button>')+'</div>'}
  else{const fs=S.files.filter(x=>x.m===m.id&&x.folder===S.f).sort((a,b)=>b.date-a.date);
   h=hdr(S.f,1)+'<div class="row"><button class="btn" data-a="up">Upload</button><button class="btn ghost" data-a="cam">Take photo</button></div>'+(fs.length?fs.map(f=>'<button class="fr" data-a="file" data-id="'+f.id+'"><span class="t">'+((f.type||'').startsWith('image/')?'🖼️':f.type==='application/pdf'?'📄':'📎')+'</span><div><b>'+esc(f.name)+'</b><small>'+fmt(f.size)+' · '+new Date(f.date).toLocaleDateString()+'</small></div></button>').join(''):'<div class="empty">No files here yet.<br>Upload a scan or take a photo of the document.</div>')+'<div class="foot"><button class="btn ghost bad2" data-a="delf">Delete folder</button></div>'}
@@ -109,15 +109,15 @@ $('#app').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=
  else if(a==='back'){if(S.view)S.view=null;else if(S.f)S.f=null;else S.m=null;render()}
  else if(a==='settings'){S.view='settings';render()}else if(a==='lock')lock()
  else if(a==='chpin')lockUI('old')
- else if(a==='bk')backup();else if(a==='rs')pick($('#fr'))
+ else if(a==='drv')drive();else if(a==='drpull')drivePull();else if(a==='droff')driveOff();else if(a==='bk')backup();else if(a==='rs')pick($('#fr'))
  else if(a==='up')pick($('#fi'));else if(a==='cam')pick($('#fc'))
- else if(a==='addm')dlg({title:'Add family member',fields:[{label:'Name'},{label:'Relation (Father, Son…)',list:'rels'}]},async v=>{await put('members',{id:uid(),name:v[0],rel:v[1],folders:DEF.slice()});await load();render()})
- else if(a==='editm')dlg({title:'Edit details',fields:[{label:'Name',val:m.name},{label:'Relation',val:m.rel,list:'rels'}]},async v=>{m.name=v[0];m.rel=v[1];await put('members',m);render()})
- else if(a==='addf')dlg({title:'New folder',fields:[{label:'Folder name'}]},async v=>{if(m.folders.includes(v[0]))return toast('That folder already exists');m.folders.push(v[0]);await put('members',m);render()})
- else if(a==='delf')dlg({title:'Delete folder?',msg:'This deletes “'+S.f+'” and its '+cnt(m.id,S.f)+' files from this phone.',ok:'Delete',danger:1},async()=>{for(const f of S.files.filter(x=>x.m===m.id&&x.folder===S.f))await del('files',f.id);m.folders=m.folders.filter(x=>x!==S.f);await put('members',m);S.f=null;await load();render()})
- else if(a==='delm')dlg({title:'Delete '+m.name+'?',msg:'All '+cnt(m.id)+' files of this member will be deleted from this phone.',ok:'Delete',danger:1},async()=>{for(const f of S.files.filter(x=>x.m===m.id))await del('files',f.id);await del('members',m.id);S.m=null;await load();render()})};
+ else if(a==='addm')dlg({title:'Add family member',fields:[{label:'Name'},{label:'Relation (Father, Son…)',list:'rels'}]},async v=>{await put('members',{id:uid(),name:v[0],rel:v[1],folders:DEF.slice()});await load();render();queueSync()})
+ else if(a==='editm')dlg({title:'Edit details',fields:[{label:'Name',val:m.name},{label:'Relation',val:m.rel,list:'rels'}]},async v=>{m.name=v[0];m.rel=v[1];await put('members',m);render();queueSync()})
+ else if(a==='addf')dlg({title:'New folder',fields:[{label:'Folder name'}]},async v=>{if(m.folders.includes(v[0]))return toast('That folder already exists');m.folders.push(v[0]);await put('members',m);render();queueSync()})
+ else if(a==='delf')dlg({title:'Delete folder?',msg:'This deletes “'+S.f+'” and its '+cnt(m.id,S.f)+' files from this phone.',ok:'Delete',danger:1},async()=>{for(const f of S.files.filter(x=>x.m===m.id&&x.folder===S.f))await rmFile(f.id);m.folders=m.folders.filter(x=>x!==S.f);await put('members',m);S.f=null;await load();render();queueSync()})
+ else if(a==='delm')dlg({title:'Delete '+m.name+'?',msg:'All '+cnt(m.id)+' files of this member will be deleted from this phone.',ok:'Delete',danger:1},async()=>{for(const f of S.files.filter(x=>x.m===m.id))await rmFile(f.id);await del('members',m.id);S.m=null;await load();render();queueSync()})};
 /* files */
-async function addFiles(list){if(!list.length||!S.m||!S.f)return;for(const f of list)await put('files',{id:uid(),m:S.m,folder:S.f,name:f.name||('photo-'+Date.now()+'.jpg'),type:f.type,size:f.size,date:Date.now(),blob:f});await load();render();toast(list.length+' file'+(list.length>1?'s':'')+' added')}
+async function addFiles(list){if(!list.length||!S.m||!S.f)return;for(const f of list)await put('files',{id:uid(),m:S.m,folder:S.f,name:f.name||('photo-'+Date.now()+'.jpg'),type:f.type,size:f.size,date:Date.now(),blob:f});await load();render();toast(list.length+' file'+(list.length>1?'s':'')+' added');queueSync()}
 ['fi','fc'].forEach(i=>{$('#'+i).onchange=e=>{skipLock=false;addFiles([...e.target.files]);e.target.value=''}});
 let curUrl=null;
 function closeV(){$('#ov').style.display='none';$('#ov').innerHTML='';if(curUrl){URL.revokeObjectURL(curUrl);curUrl=null}}
@@ -126,8 +126,8 @@ function openFile(id){const f=S.files.find(x=>x.id===id);if(!f)return;curUrl=URL
  const o=$('#ov');o.dataset.id=id;o.innerHTML='<div class="vh"><button data-v="close" aria-label="Close">←</button><b>'+esc(f.name)+'</b></div><div class="vb">'+body+'</div><div class="va"><button class="btn" data-v="dl">Download</button><button class="btn ghost" data-v="rn">Rename</button><button class="btn ghost bad2" data-v="del">Delete</button></div>';o.style.display='flex'}
 $('#ov').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;const f=S.files.find(x=>x.id===$('#ov').dataset.id),v=b.dataset.v;
  if(v==='close')closeV();else if(v==='dl')save(f.name,f.blob)
- else if(v==='rn')dlg({title:'Rename file',fields:[{label:'File name',val:f.name}]},async n=>{const x=(f.name.match(/\.[A-Za-z0-9]+$/)||[''])[0];f.name=/\.[A-Za-z0-9]+$/.test(n[0])?n[0]:n[0]+x;await put('files',f);$('#ov .vh b').textContent=f.name;render()})
- else if(v==='del')dlg({title:'Delete this file?',msg:f.name,ok:'Delete',danger:1},async()=>{await del('files',f.id);closeV();await load();render()})};
+ else if(v==='rn')dlg({title:'Rename file',fields:[{label:'File name',val:f.name}]},async n=>{const x=(f.name.match(/\.[A-Za-z0-9]+$/)||[''])[0];f.name=/\.[A-Za-z0-9]+$/.test(n[0])?n[0]:n[0]+x;await put('files',f);$('#ov .vh b').textContent=f.name;render();queueSync()})
+ else if(v==='del')dlg({title:'Delete this file?',msg:f.name,ok:'Delete',danger:1},async()=>{await rmFile(f.id);closeV();await load();render();queueSync()})};
 async function save(name,blob){if(DL){try{await DL.save({filename:name,data:blob});toast('Saved')}catch(e){const c=e&&e.code;toast(c==='declined'?'Cancelled':c==='rejected_extension'?'This file type can’t be saved from here':'Couldn’t save the file')}}
  else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove()}}
 /* backup */
@@ -136,8 +136,59 @@ function d2b(u){const[h,b]=u.split(','),m=h.match(/:(.*?);/)[1],bin=atob(b),a=ne
 async function backup(){toast('Preparing backup…');const files=[];for(const f of S.files)files.push({...f,blob:undefined,data:await b2d(f.blob)});
  save('almari-backup-'+new Date().toISOString().slice(0,10)+'.json',new Blob([JSON.stringify({v:1,members:S.members,files})],{type:'application/json'}))}
 $('#fr').onchange=async e=>{skipLock=false;const f=e.target.files[0];e.target.value='';if(!f)return;
- try{const j=JSON.parse(await f.text());for(const m of j.members)await put('members',m);for(const x of j.files){const d=x.data;delete x.data;x.blob=d2b(d);await put('files',x)}await load();render();toast('Backup restored')}catch(err){toast('That isn’t a valid backup file')}};
+ try{const j=JSON.parse(await f.text());for(const m of j.members)await put('members',m);for(const x of j.files){const d=x.data;delete x.data;x.blob=d2b(d);await put('files',x)}await load();render();toast('Backup restored');queueSync()}catch(err){toast('That isn’t a valid backup file')}};
+/* Google Drive backup */
+const CID='226359959249-ouibijgur6gsi19s3p3uvns7pv45q14u.apps.googleusercontent.com',SCOPE='https://www.googleapis.com/auth/drive.appdata',DAPI='https://www.googleapis.com/drive/v3',UP='https://www.googleapis.com/upload/drive/v3/files';
+let TOKEN=null,TEXP=0,syncing=false,again=false,st='',qt;
+const mv=async k=>{const r=await get('meta',k);return r&&r.v};
+const setMeta=(k,v)=>put('meta',{k:k,v:v});
+const tm=()=>new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+const okTok=()=>TOKEN&&Date.now()<TEXP;
+function setSt(t){st=t;document.querySelectorAll('[data-st]').forEach(e=>e.textContent=t)}
+function needAuth(){setSt('☁ Tap to reconnect Drive')}
+function loadGIS(){return new Promise((res,rej)=>{if(window.google&&google.accounts&&google.accounts.oauth2)return res();const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=res;s.onerror=()=>rej(new Error('gis'));document.head.appendChild(s)})}
+function getToken(){if(okTok())return Promise.resolve(TOKEN);skipLock=true;
+ return loadGIS().then(()=>new Promise((res,rej)=>{const c=google.accounts.oauth2.initTokenClient({client_id:CID,scope:SCOPE,
+  callback:r=>{skipLock=false;if(r.error)return rej(new Error(r.error));TOKEN=r.access_token;TEXP=Date.now()+(r.expires_in-120)*1000;res(TOKEN)},
+  error_callback:e=>{skipLock=false;rej(new Error((e&&e.type)||'popup'))}});c.requestAccessToken({prompt:''})}))}
+async function gd(url,o){o=o||{};o.headers=Object.assign({},o.headers,{Authorization:'Bearer '+TOKEN});const r=await fetch(url,o);if(!r.ok){const e=new Error('drive '+r.status);e.status=r.status;throw e}return r}
+function mp(meta,blob,type){const b='almari'+Date.now();const body=new Blob(['--'+b+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n',JSON.stringify(meta),'\r\n--'+b+'\r\nContent-Type: '+(type||'application/octet-stream')+'\r\n\r\n',blob,'\r\n--'+b+'--']);return{body:body,ct:'multipart/related; boundary='+b}}
+async function listRemote(){let out=[],pt='';do{const r=await gd(DAPI+'/files?spaces=appDataFolder&pageSize=1000&fields=nextPageToken,files(id,name)'+(pt?'&pageToken='+pt:''));const j=await r.json();out=out.concat(j.files||[]);pt=j.nextPageToken}while(pt);return out}
+async function upCreate(name,blob,type){const m=mp({name:name,parents:['appDataFolder']},blob,type);return gd(UP+'?uploadType=multipart',{method:'POST',headers:{'Content-Type':m.ct},body:m.body})}
+async function upUpdate(id,blob,type){return gd(UP+'/'+id+'?uploadType=media',{method:'PATCH',headers:{'Content-Type':type},body:blob})}
+async function pull(rem){const ix=rem.find(x=>x.name==='index.json');if(!ix)return 0;const j=await(await gd(DAPI+'/files/'+ix.id+'?alt=media')).json();let n=0;
+ for(const m of j.members||[]){const l=S.members.find(x=>x.id===m.id);if(!l){await put('members',m)}else{const u=[...new Set(l.folders.concat(m.folders||[]))];if(u.length!==l.folders.length){l.folders=u;await put('members',l)}}}
+ for(const f of j.files||[]){if(S.files.some(x=>x.id===f.id)||S.del.includes(f.id))continue;const r=rem.find(x=>x.name==='f_'+f.id);if(!r)continue;setSt('☁ Restoring '+(n+1)+'…');const b=await(await gd(DAPI+'/files/'+r.id+'?alt=media')).blob();f.blob=new Blob([b],{type:f.type});await put('files',f);n++}
+ await load();return n}
+async function push(rem){const have=new Set(rem.map(x=>x.name)),todo=S.files.filter(f=>!have.has('f_'+f.id));let i=0;
+ for(const f of todo){setSt('☁ Backing up '+(++i)+'/'+todo.length+'…');await upCreate('f_'+f.id,f.blob,f.type)}
+ for(const id of S.del){const r=rem.find(x=>x.name==='f_'+id);if(r)await gd(DAPI+'/files/'+r.id,{method:'DELETE'})}
+ if(S.del.length){S.del=[];await setMeta('del',[])}
+ const j=new Blob([JSON.stringify({v:2,members:S.members,files:S.files.map(f=>{const m=Object.assign({},f);delete m.blob;return m})})],{type:'application/json'});
+ const ix=rem.find(x=>x.name==='index.json');if(ix)await upUpdate(ix.id,j,'application/json');else await upCreate('index.json',j,'application/json')}
+async function sync(inter){if(!S.drive)return;if(syncing){again=true;return}
+ if(!okTok()){if(!inter)return needAuth();try{await getToken()}catch(e){return needAuth()}}
+ syncing=true;setSt('☁ Syncing…');
+ try{const rem=await listRemote();await push(rem);S.last=Date.now();await setMeta('last',S.last);setSt('☁ Backed up at '+tm());if(inter===true)toast('Backed up to Drive')}
+ catch(e){if(e&&e.status===401){TOKEN=null;needAuth()}else setSt('☁ Backup failed. Tap to retry')}
+ syncing=false;if(again){again=false;queueSync()}}
+function queueSync(){if(!S.drive)return;clearTimeout(qt);qt=setTimeout(()=>sync(),1500)}
+async function connect(){try{setSt('☁ Connecting…');await getToken()}catch(e){setSt('');toast('Couldn’t sign in with Google');return}
+ syncing=true;
+ try{S.drive=true;await setMeta('drive',true);const rem=await listRemote();const n=await pull(rem);await push(rem);S.last=Date.now();await setMeta('last',S.last);setSt('☁ Backed up at '+tm());toast(n?'Restored '+n+' files from Drive':'Drive backup is on')}
+ catch(e){S.drive=false;await setMeta('drive',false);toast('Couldn’t reach Google Drive')}
+ syncing=false;render()}
+function drive(){if(!S.drive)connect();else sync(true)}
+async function drivePull(){try{await getToken();const rem=await listRemote();const n=await pull(rem);render();toast(n?'Restored '+n+' files':'Nothing new in Drive')}catch(e){toast('Couldn’t reach Google Drive')}}
+function driveOff(){dlg({title:'Turn off Drive backup?',msg:'Auto backup stops. Your files stay on this phone and in Drive.',ok:'Turn off',danger:1},async()=>{S.drive=false;await setMeta('drive',false);render()})}
+function driveBox(){return S.drive?'<p style="color:var(--mut);margin:0 0 12px" data-st="1">'+esc(st||'☁ Drive backup is on')+'</p><button class="btn" style="width:100%;margin-bottom:10px" data-a="drv">Back up now</button><button class="btn ghost" style="width:100%;margin-bottom:10px" data-a="drpull">Restore from Drive</button><button class="btn ghost bad2" style="width:100%" data-a="droff">Turn off Drive backup</button>':'<p style="color:var(--mut);margin:0 0 12px">Keep an automatic copy of your documents in your own Google Drive. Only Almari can see it.</p><button class="btn" style="width:100%" data-a="drv">Sign in with Google</button>'}
+async function rmFile(id){await del('files',id);S.del.push(id);await setMeta('del',S.del)}
+function askDrive(){const d=$('#dlg');d.innerHTML='<div class="box"><h3>Back up your documents?</h3><p>Sign in with Google to keep a safe copy in your own Google Drive. It updates by itself whenever you add or change something. Your files stay on this phone too.</p><button class="btn" style="width:100%;margin-bottom:10px" data-d="g">Sign in with Google</button><button class="btn ghost" style="width:100%" data-d="l">Use on this phone only</button></div>';d.style.display='flex';
+ d.onclick=async e=>{const b=e.target.closest('[data-d]');if(!b)return;d.style.display='none';S.asked=true;await setMeta('asked',true);if(b.dataset.d==='g')connect()}}
+function afterUnlock(){if(!S.asked&&S.members.length)askDrive();else if(S.drive){if(okTok())sync('quiet');else getToken().then(()=>sync('quiet')).catch(needAuth)}}
+loadGIS().catch(()=>{});
+
 /* boot */
 (async()=>{try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
- const p=await get('meta','pin');pinHash=p&&p.v;await load();lockUI(pinHash?'unlock':'set1')})();
+ const p=await get('meta','pin');pinHash=p&&p.v;await load();S.drive=!!(await mv('drive'));S.del=(await mv('del'))||[];S.last=await mv('last');S.asked=!!(await mv('asked'));lockUI(pinHash?'unlock':'set1')})();
 </script></body></html>
