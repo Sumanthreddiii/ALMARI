@@ -46,6 +46,7 @@ h1,h3,.serif{font-family:"Iowan Old Style",Georgia,serif}
 .box{background:var(--card);border-radius:16px;padding:20px;width:100%;max-width:380px}.box h3{margin:0 0 10px;font-size:22px}.box p{color:var(--mut);margin:0 0 12px}
 .box label{display:block;font-size:14px;color:var(--mut);margin-bottom:12px}.box input{display:block;width:100%;margin-top:4px;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--acc);color:var(--on);padding:10px 16px;border-radius:20px;z-index:80;display:none;max-width:90%}
+#q{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;margin:0 0 14px}
 button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 </style></head>
 <body>
@@ -99,19 +100,19 @@ const LOGO='<svg width="40" height="46" viewBox="0 0 64 74" aria-hidden="true"><
 const cnt=(m,f)=>S.files.filter(x=>x.m===m&&!x.deleted&&(f==null||x.folder===f)).length;
 function render(){const m=S.members.find(x=>x.id===S.m);let h='';
  if(S.view==='trash'){h=trashView()}
- else if(S.view==='settings'){h=hdr('Settings',1)+'<div class="sec">Security</div><button class="btn ghost" style="width:100%;margin-bottom:10px" data-a="chpin">Change PIN</button><button class="btn ghost" style="width:100%" data-a="lock">Lock now</button><div class="sec">Google Drive</div>'+driveBox()+'<div class="sec">Safety</div><button class="btn ghost" style="width:100%" data-a="trash">Recently deleted ('+S.files.filter(x=>x.deleted).length+')</button><div class="sec">Backup file</div><p style="color:var(--mut);margin:0 0 12px">Your files live only in this browser on this phone. Clearing browser data or resetting the phone erases them. Download a backup regularly and keep it safe.</p><button class="btn" style="width:100%;margin-bottom:10px" data-a="bk">Download backup</button><button class="btn ghost" style="width:100%" data-a="rs">Restore from backup</button>'}
+ else if(S.view==='settings'){h=hdr('Settings',1)+'<div class="sec">Security</div><button class="btn ghost" style="width:100%;margin-bottom:10px" data-a="chpin">Change PIN</button><button class="btn ghost" style="width:100%" data-a="lock">Lock now</button><div class="sec">Google Drive</div>'+driveBox()+'<div class="sec">Safety</div><button class="btn ghost" style="width:100%" data-a="trash">Recently deleted ('+S.files.filter(x=>x.deleted).length+')</button><button class="btn ghost" style="width:100%;margin-top:10px" data-a="ocr">Scan documents for search</button><div class="sec">Backup file</div><p style="color:var(--mut);margin:0 0 12px">Your files live only in this browser on this phone. Clearing browser data or resetting the phone erases them. Download a backup regularly and keep it safe.</p><button class="btn" style="width:100%;margin-bottom:10px" data-a="bk">Download backup</button><button class="btn ghost" style="width:100%" data-a="rs">Restore from backup</button>'}
  else if(!m){const ms=[...S.members].sort((a,b)=>(b.family?1:0)-(a.family?1:0));
-  h=hdr('Almari',0,'<button class="ib" data-a="settings" aria-label="Settings">⚙</button>')+'<p style="margin:-6px 0 16px;color:var(--mut)">Mee kutumba patralu, okka chota</p>'+(S.drive?'<button class="btn ghost" style="width:100%;margin:0 0 14px;padding:8px;font-weight:500" data-a="drv" data-st="1">'+esc(st||'☁ Drive backup on')+'</button>'+acct():'')+'<div class="grid">'+ms.map((x,i)=>'<button class="card" data-a="m" data-id="'+esc(x.id)+'"><span class="av" style="background:'+COL[i%6]+'">'+(x.family?'🏠':esc(x.name[0].toUpperCase()))+'</span><b>'+esc(x.name)+'</b><small>'+esc(x.rel||'')+' · '+cnt(x.id)+' files</small></button>').join('')+'<button class="card add" data-a="addm"><span style="font-size:30px">+</span>Add family member</button></div>'}
+  h=hdr('Almari',0,'<button class="ib" data-a="settings" aria-label="Settings">⚙</button>')+'<p style="margin:-6px 0 16px;color:var(--mut)">Mee kutumba patralu, okka chota</p>'+(S.drive?'<button class="btn ghost" style="width:100%;margin:0 0 14px;padding:8px;font-weight:500" data-a="drv" data-st="1">'+esc(st||'☁ Drive backup on')+'</button>'+acct():'')+'<input id="q" type="search" placeholder="Search documents: Aadhaar, PAN, memo…" aria-label="Search documents" autocomplete="off"><div id="res"></div><div id="gw"><div class="grid">'+ms.map((x,i)=>'<button class="card" data-a="m" data-id="'+esc(x.id)+'"><span class="av" style="background:'+COL[i%6]+'">'+(x.family?'🏠':esc(x.name[0].toUpperCase()))+'</span><b>'+esc(x.name)+'</b><small>'+esc(x.rel||'')+' · '+cnt(x.id)+' files</small></button>').join('')+'<button class="card add" data-a="addm"><span style="font-size:30px">+</span>Add family member</button></div></div>'}
  else if(!S.f){h=hdr(m.name,1)+'<div class="grid">'+m.folders.map(f=>'<button class="card fc" data-a="fol" data-id="'+esc(f)+'"><span class="e">'+ico(f)+'</span><b>'+esc(f)+'</b><small>'+cnt(m.id,f)+' files</small></button>').join('')+'<button class="card fc add" data-a="addf"><span style="font-size:30px">+</span>New folder</button></div><div class="foot"><button class="btn ghost" data-a="editm">Edit details</button>'+(m.family?'':'<button class="btn ghost bad2" data-a="delm">Delete member</button>')+'</div>'}
  else{const fs=S.files.filter(x=>x.m===m.id&&x.folder===S.f&&!x.deleted).sort((a,b)=>b.date-a.date);
-  h=hdr(S.f,1)+'<div class="row"><button class="btn" data-a="up">Upload</button><button class="btn ghost" data-a="cam">Take photo</button></div>'+(fs.length?fs.map(f=>'<button class="fr" data-a="file" data-id="'+f.id+'"><span class="t">'+((f.type||'').startsWith('image/')?'🖼️':f.type==='application/pdf'?'📄':'📎')+'</span><div><b>'+esc(f.name)+'</b><small>'+fmt(f.size)+' · '+new Date(f.date).toLocaleDateString()+'</small></div></button>').join(''):'<div class="empty">No files here yet.<br>Upload a scan or take a photo of the document.</div>')+'<div class="foot"><button class="btn ghost bad2" data-a="delf">Delete folder</button></div>'}
+  h=hdr(S.f,1)+'<div class="row"><button class="btn" data-a="up">Upload</button><button class="btn ghost" data-a="cam">Take photo</button></div>'+(fs.length?fs.map(f=>'<button class="fr" data-a="file" data-id="'+f.id+'"><span class="t">'+((f.type||'').startsWith('image/')?'🖼️':f.type==='application/pdf'?'📄':'📎')+'</span><div><b>'+esc(f.name)+'</b><small>'+fmt(f.size)+' · '+new Date(f.date).toLocaleDateString()+(f.tag?' · 🏷 '+esc(f.tag):'')+'</small></div></button>').join(''):'<div class="empty">No files here yet.<br>Upload a scan or take a photo of the document.</div>')+'<div class="foot"><button class="btn ghost bad2" data-a="delf">Delete folder</button></div>'}
  $('#app').innerHTML=h;window.scrollTo(0,0)}
 $('#app').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id,m=S.members.find(x=>x.id===S.m);
  if(a==='m'){S.m=id;render()}else if(a==='fol'){S.f=id;render()}else if(a==='file')openFile(id)
  else if(a==='back'){if(S.view==='trash')S.view='settings';else if(S.view)S.view=null;else if(S.f)S.f=null;else S.m=null;render()}
  else if(a==='settings'){S.view='settings';render()}else if(a==='lock')lock()
  else if(a==='chpin')lockUI('old')
- else if(a==='trash'){S.view='trash';render()}else if(a==='tfile')trashFile(id);else if(a==='tall')restoreAll();else if(a==='tempty')emptyTrash();else if(a==='drv')drive();else if(a==='dsw')driveSwitch();else if(a==='drpull')drivePull();else if(a==='droff')driveOff();else if(a==='bk')backup();else if(a==='rs')pick($('#fr'))
+ else if(a==='ocr')ocrKick(true);else if(a==='trash'){S.view='trash';render()}else if(a==='tfile')trashFile(id);else if(a==='tall')restoreAll();else if(a==='tempty')emptyTrash();else if(a==='drv')drive();else if(a==='dsw')driveSwitch();else if(a==='drpull')drivePull();else if(a==='droff')driveOff();else if(a==='bk')backup();else if(a==='rs')pick($('#fr'))
  else if(a==='up')pick($('#fi'));else if(a==='cam')pick($('#fc'))
  else if(a==='addm')dlg({title:'Add family member',fields:[{label:'Name'},{label:'Relation (Father, Son…)',list:'rels'}]},async v=>{await put('members',{id:uid(),name:v[0],rel:v[1],folders:DEF.slice()});await load();render();queueSync()})
  else if(a==='editm')dlg({title:'Edit details',fields:[{label:'Name',val:m.name},{label:'Relation',val:m.rel,list:'rels'}]},async v=>{m.name=v[0];m.rel=v[1];await put('members',m);render();queueSync()})
@@ -119,7 +120,7 @@ $('#app').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=
  else if(a==='delf')dlg({title:'Delete folder?',msg:'The folder “'+S.f+'” is removed and its '+cnt(m.id,S.f)+' files move to Recently deleted (kept 30 days).',ok:'Delete',danger:1},async()=>{for(const f of S.files.filter(x=>x.m===m.id&&x.folder===S.f&&!x.deleted))await softDel(f);m.folders=m.folders.filter(x=>x!==S.f);await put('members',m);S.f=null;await load();render();queueSync()})
  else if(a==='delm')dlg({title:'Delete '+m.name+'?',msg:'The member is removed and '+cnt(m.id)+' files move to Recently deleted (kept 30 days).',ok:'Delete',danger:1},async()=>{for(const f of S.files.filter(x=>x.m===m.id&&!x.deleted))await softDel(f);await del('members',m.id);S.m=null;await load();render();queueSync()})};
 /* files */
-async function addFiles(list){if(!list.length||!S.m||!S.f)return;for(const f of list)await put('files',{id:uid(),m:S.m,folder:S.f,name:f.name||('photo-'+Date.now()+'.jpg'),type:f.type,size:f.size,date:Date.now(),blob:f});await load();render();toast(list.length+' file'+(list.length>1?'s':'')+' added');queueSync()}
+async function addFiles(list){if(!list.length||!S.m||!S.f)return;for(const f of list)await put('files',{id:uid(),m:S.m,folder:S.f,name:f.name||('photo-'+Date.now()+'.jpg'),type:f.type,size:f.size,date:Date.now(),blob:f});await load();render();toast(list.length+' file'+(list.length>1?'s':'')+' added');queueSync();ocrKick()}
 ['fi','fc'].forEach(i=>{$('#'+i).onchange=e=>{skipLock=false;addFiles([...e.target.files]);e.target.value=''}});
 let curUrl=null;
 function closeV(){$('#ov').style.display='none';$('#ov').innerHTML='';if(curUrl){URL.revokeObjectURL(curUrl);curUrl=null}}
@@ -163,7 +164,7 @@ async function upCreate(name,blob,type){const m=mp({name:name,parents:['appDataF
 async function upUpdate(id,blob,type){return gd(UP+'/'+id+'?uploadType=media',{method:'PATCH',headers:{'Content-Type':type},body:blob})}
 async function pull(rem){const ix=rem.find(x=>x.name==='index.json');if(!ix)return 0;const j=await(await gd(DAPI+'/files/'+ix.id+'?alt=media')).json();let n=0;
  for(const m of j.members||[]){const l=S.members.find(x=>x.id===m.id);if(!l){await put('members',m)}else{const u=[...new Set(l.folders.concat(m.folders||[]))];if(u.length!==l.folders.length){l.folders=u;await put('members',l)}}}
- for(const f of j.files||[]){if(S.del.includes(f.id))continue;const l=S.files.find(x=>x.id===f.id);if(l){if((f.mt||0)>(l.mt||0)){l.name=f.name;l.folder=f.folder;l.m=f.m;l.mn=f.mn;l.deleted=f.deleted;l.mt=f.mt;await put('files',l)}continue}const r=rem.find(x=>x.name==='f_'+f.id);if(!r)continue;setSt('☁ Restoring '+(n+1)+'…');const b=await(await gd(DAPI+'/files/'+r.id+'?alt=media')).blob();f.blob=new Blob([b],{type:f.type});await put('files',f);n++}
+ for(const f of j.files||[]){if(S.del.includes(f.id))continue;const l=S.files.find(x=>x.id===f.id);if(l){if((f.mt||0)>(l.mt||0)){l.name=f.name;l.folder=f.folder;l.m=f.m;l.mn=f.mn;l.deleted=f.deleted;l.tag=f.tag;l.txt=f.txt;l.ocr=f.ocr;l.mt=f.mt;await put('files',l)}continue}const r=rem.find(x=>x.name==='f_'+f.id);if(!r)continue;setSt('☁ Restoring '+(n+1)+'…');const b=await(await gd(DAPI+'/files/'+r.id+'?alt=media')).blob();f.blob=new Blob([b],{type:f.type});await put('files',f);n++}
  await load();return n}
 async function push(rem){const have=new Set(rem.map(x=>x.name)),todo=S.files.filter(f=>!have.has('f_'+f.id));let i=0;
  for(const f of todo){setSt('☁ Backing up '+(++i)+'/'+todo.length+'…');await upCreate('f_'+f.id,f.blob,f.type)}
@@ -215,6 +216,48 @@ function trashFile(id){const f=S.files.find(x=>x.id===id);if(!f)return;const d=$
   else if(k==='x')dlg({title:'Delete forever?',msg:'This cannot be undone. The Drive copy is removed too.',ok:'Delete forever',danger:1},async()=>{await rmFile(f.id);await load();render();queueSync()})}}
 function restoreAll(){const t=S.files.filter(x=>x.deleted).length;dlg({title:'Restore all?',msg:t+' file'+(t>1?'s':'')+' will go back to their folders.',ok:'Restore'},async()=>{await restoreAllNow();render();queueSync();toast('Restored')})}
 function emptyTrash(){const t=S.files.filter(x=>x.deleted).length;dlg({title:'Empty Recently deleted?',msg:t+' file'+(t>1?'s':'')+' will be deleted forever, including the Drive copy.',ok:'Delete forever',danger:1},async()=>{for(const f of S.files.filter(x=>x.deleted))await rmFile(f.id);await load();render();queueSync()})}
+
+/* Search */
+const nz=s=>String(s||'').toLowerCase().replace(/aadhaar|aadhar|adhaar|adhar|aadhr/g,'aadhaar').replace(/[^a-z0-9\u0c00-\u0c7f]/g,'');
+function search(q){const toks=q.toLowerCase().split(/\s+/).filter(Boolean);if(!toks.length)return[];
+ return S.files.filter(f=>!f.deleted).map(f=>{const m=S.members.find(x=>x.id===f.m);return{f:f,m:m,h:nz([f.name,f.folder,m&&m.name,m&&m.rel,f.tag].join(' ')),tx:' '+(f.txt||'')+' '}})
+  .map(r=>{let sc=0,ok=true;for(const t of toks){const n=nz(t),c=t.replace(/[^a-z0-9]/g,'');
+    if(r.h.includes(n)||(n.length>5&&n.endsWith('card')&&r.h.includes(n.slice(0,-4))))sc+=2;
+    else if(c.length>=3&&new RegExp('\\b'+c+'\\b').test(r.tx))sc+=1;else ok=false}
+   return ok?{f:r.f,m:r.m,sc:sc}:null}).filter(Boolean).sort((x,y)=>y.sc-x.sc)}
+function showRes(){const q=$('#q').value.trim(),r=$('#res'),g=$('#gw');if(!q){r.innerHTML='';g.style.display='';return}
+ g.style.display='none';const rs=search(q);
+ r.innerHTML=rs.length?rs.slice(0,50).map(x=>'<button class="fr" data-a="file" data-id="'+x.f.id+'"><span class="t">'+ftIcon(x.f)+'</span><div><b>'+esc(x.f.name)+'</b><small>'+esc((x.m?x.m.name:'')+' · '+x.f.folder+(x.f.tag?' · '+x.f.tag:''))+'</small></div></button>').join(''):'<div class="empty">No documents found for “'+esc(q)+'”.</div>'}
+$('#app').addEventListener('input',e=>{if(e.target.id==='q')showRes()});
+
+/* Auto-recognise documents (OCR on this device) */
+let ocrBusy=false;
+function loadTess(){return new Promise((res,rej)=>{if(window.Tesseract)return res();const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=res;s.onerror=()=>rej(new Error('ocr'));document.head.appendChild(s)})}
+function detect(t){const l=t.toLowerCase(),z=l.replace(/[^a-z0-9]/g,''),has=(...a)=>a.some(x=>z.includes(x));
+ if(has('aadhaar','aadhar','uidai','uniqueidentificationauthority')||(/\b\d{4}\s?\d{4}\s?\d{4}\b/.test(l)&&has('governmentofindia','yearofbirth','dob')))return'Aadhaar Card';
+ if(has('permanentaccountnumber','incometaxdepartment')||/\b[A-Z]{5}\d{4}[A-Z]\b/.test(t))return'PAN Card';
+ if(has('electioncommission','electorphoto','epicno'))return'Voter ID';
+ if(has('drivinglicence','drivinglicense'))return'Driving Licence';
+ if(has('passport')&&has('republicofindia'))return'Passport';
+ if(has('rationcard','civilsupplies'))return'Ration Card';
+ if(has('birthcertificate','certificateofbirth','registrarofbirth'))return'Birth Certificate';
+ if(has('memorandumofmarks','marksmemo','statementofmarks','marksstatement','secondaryschoolcertificate','boardofsecondaryeducation','shortmemo'))return'Marks Memo';
+ if(has('intermediate'))return'Intermediate Certificate';
+ if(has('pattadar','pahani','adangal','encumbrance','surveyno','khata'))return'Land Document';
+ if(has('dischargesummary','hospital'))return'Hospital Document';
+ if(has('degree','university')&&has('certificate','convocation'))return'Degree Certificate';
+ return''}
+async function ocrKick(manual){if(ocrBusy)return;const todo=S.files.filter(f=>!f.deleted&&!f.ocr&&(f.type||'').startsWith('image/'));
+ if(!todo.length){if(manual)toast('All photos are already scanned');return}
+ ocrBusy=true;let w=null;
+ try{await loadTess();w=await Tesseract.createWorker('eng');let i=0;
+  for(const f of todo){toast('Reading documents… '+(++i)+'/'+todo.length);let t='';
+   try{const bm=await createImageBitmap(f.blob),sc=Math.min(1,1600/Math.max(bm.width,bm.height)),c=document.createElement('canvas');c.width=Math.round(bm.width*sc);c.height=Math.round(bm.height*sc);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);const r=await w.recognize(c);t=r.data.text||''}catch(e){}
+   f.txt=t.replace(/\s+/g,' ').trim().slice(0,2500).toLowerCase();f.tag=detect(t);f.ocr=1;f.mt=Date.now();await put('files',f)}
+  toast('Documents scanned')}
+ catch(e){toast('Couldn’t read documents. Check internet and try again.')}
+ try{if(w)await w.terminate()}catch(e){}
+ ocrBusy=false;await load();if(!$('#q')||!$('#q').value)render();queueSync()}
 
 /* boot */
 (async()=>{try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
