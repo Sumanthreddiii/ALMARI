@@ -96,27 +96,28 @@ function dlg(o,cb){const d=$('#dlg');d.innerHTML='<div class="box"><h3>'+esc(o.t
  d.onclick=e=>{const b=e.target.closest('[data-d]');if(!b&&e.target!==d)return;if(b&&b.dataset.d==='ok'){const v=[...d.querySelectorAll('input')].map(x=>x.value.trim());if(o.fields&&!v[0])return;d.style.display='none';cb(v)}else d.style.display='none'}}
 /* render */
 const LOGO='<svg width="40" height="46" viewBox="0 0 64 74" aria-hidden="true"><rect x="6" y="4" width="52" height="60" rx="5" fill="#2f6f62"/><path d="M32 4v60" stroke="#fff" stroke-opacity=".55" stroke-width="2"/><circle cx="26" cy="36" r="3" fill="#e0a100"/><circle cx="38" cy="36" r="3" fill="#e0a100"/><rect x="12" y="64" width="6" height="7" fill="#5d7570"/><rect x="46" y="64" width="6" height="7" fill="#5d7570"/></svg>';$('#ll').innerHTML=LOGO.replace('width="40" height="46"','width="64" height="74"');const hdr=(t,back,r)=>'<div class="hd">'+(!back&&t==='Almari'?LOGO:'')+(back?'<button class="ib" data-a="back" aria-label="Back">←</button>':'')+'<h1>'+esc(t)+'</h1>'+(r||'')+'</div>';
-const cnt=(m,f)=>S.files.filter(x=>x.m===m&&(f==null||x.folder===f)).length;
+const cnt=(m,f)=>S.files.filter(x=>x.m===m&&!x.deleted&&(f==null||x.folder===f)).length;
 function render(){const m=S.members.find(x=>x.id===S.m);let h='';
- if(S.view==='settings'){h=hdr('Settings',1)+'<div class="sec">Security</div><button class="btn ghost" style="width:100%;margin-bottom:10px" data-a="chpin">Change PIN</button><button class="btn ghost" style="width:100%" data-a="lock">Lock now</button><div class="sec">Google Drive</div>'+driveBox()+'<div class="sec">Backup file</div><p style="color:var(--mut);margin:0 0 12px">Your files live only in this browser on this phone. Clearing browser data or resetting the phone erases them. Download a backup regularly and keep it safe.</p><button class="btn" style="width:100%;margin-bottom:10px" data-a="bk">Download backup</button><button class="btn ghost" style="width:100%" data-a="rs">Restore from backup</button>'}
+ if(S.view==='trash'){h=trashView()}
+ else if(S.view==='settings'){h=hdr('Settings',1)+'<div class="sec">Security</div><button class="btn ghost" style="width:100%;margin-bottom:10px" data-a="chpin">Change PIN</button><button class="btn ghost" style="width:100%" data-a="lock">Lock now</button><div class="sec">Google Drive</div>'+driveBox()+'<div class="sec">Safety</div><button class="btn ghost" style="width:100%" data-a="trash">Recently deleted ('+S.files.filter(x=>x.deleted).length+')</button><div class="sec">Backup file</div><p style="color:var(--mut);margin:0 0 12px">Your files live only in this browser on this phone. Clearing browser data or resetting the phone erases them. Download a backup regularly and keep it safe.</p><button class="btn" style="width:100%;margin-bottom:10px" data-a="bk">Download backup</button><button class="btn ghost" style="width:100%" data-a="rs">Restore from backup</button>'}
  else if(!m){const ms=[...S.members].sort((a,b)=>(b.family?1:0)-(a.family?1:0));
   h=hdr('Almari',0,'<button class="ib" data-a="settings" aria-label="Settings">⚙</button>')+'<p style="margin:-6px 0 16px;color:var(--mut)">Mee kutumba patralu, okka chota</p>'+(S.drive?'<button class="btn ghost" style="width:100%;margin:0 0 14px;padding:8px;font-weight:500" data-a="drv" data-st="1">'+esc(st||'☁ Drive backup on')+'</button>':'')+'<div class="grid">'+ms.map((x,i)=>'<button class="card" data-a="m" data-id="'+esc(x.id)+'"><span class="av" style="background:'+COL[i%6]+'">'+(x.family?'🏠':esc(x.name[0].toUpperCase()))+'</span><b>'+esc(x.name)+'</b><small>'+esc(x.rel||'')+' · '+cnt(x.id)+' files</small></button>').join('')+'<button class="card add" data-a="addm"><span style="font-size:30px">+</span>Add family member</button></div>'}
  else if(!S.f){h=hdr(m.name,1)+'<div class="grid">'+m.folders.map(f=>'<button class="card fc" data-a="fol" data-id="'+esc(f)+'"><span class="e">'+ico(f)+'</span><b>'+esc(f)+'</b><small>'+cnt(m.id,f)+' files</small></button>').join('')+'<button class="card fc add" data-a="addf"><span style="font-size:30px">+</span>New folder</button></div><div class="foot"><button class="btn ghost" data-a="editm">Edit details</button>'+(m.family?'':'<button class="btn ghost bad2" data-a="delm">Delete member</button>')+'</div>'}
- else{const fs=S.files.filter(x=>x.m===m.id&&x.folder===S.f).sort((a,b)=>b.date-a.date);
+ else{const fs=S.files.filter(x=>x.m===m.id&&x.folder===S.f&&!x.deleted).sort((a,b)=>b.date-a.date);
   h=hdr(S.f,1)+'<div class="row"><button class="btn" data-a="up">Upload</button><button class="btn ghost" data-a="cam">Take photo</button></div>'+(fs.length?fs.map(f=>'<button class="fr" data-a="file" data-id="'+f.id+'"><span class="t">'+((f.type||'').startsWith('image/')?'🖼️':f.type==='application/pdf'?'📄':'📎')+'</span><div><b>'+esc(f.name)+'</b><small>'+fmt(f.size)+' · '+new Date(f.date).toLocaleDateString()+'</small></div></button>').join(''):'<div class="empty">No files here yet.<br>Upload a scan or take a photo of the document.</div>')+'<div class="foot"><button class="btn ghost bad2" data-a="delf">Delete folder</button></div>'}
  $('#app').innerHTML=h;window.scrollTo(0,0)}
 $('#app').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id,m=S.members.find(x=>x.id===S.m);
  if(a==='m'){S.m=id;render()}else if(a==='fol'){S.f=id;render()}else if(a==='file')openFile(id)
- else if(a==='back'){if(S.view)S.view=null;else if(S.f)S.f=null;else S.m=null;render()}
+ else if(a==='back'){if(S.view==='trash')S.view='settings';else if(S.view)S.view=null;else if(S.f)S.f=null;else S.m=null;render()}
  else if(a==='settings'){S.view='settings';render()}else if(a==='lock')lock()
  else if(a==='chpin')lockUI('old')
- else if(a==='drv')drive();else if(a==='drpull')drivePull();else if(a==='droff')driveOff();else if(a==='bk')backup();else if(a==='rs')pick($('#fr'))
+ else if(a==='trash'){S.view='trash';render()}else if(a==='tfile')trashFile(id);else if(a==='tall')restoreAll();else if(a==='tempty')emptyTrash();else if(a==='drv')drive();else if(a==='drpull')drivePull();else if(a==='droff')driveOff();else if(a==='bk')backup();else if(a==='rs')pick($('#fr'))
  else if(a==='up')pick($('#fi'));else if(a==='cam')pick($('#fc'))
  else if(a==='addm')dlg({title:'Add family member',fields:[{label:'Name'},{label:'Relation (Father, Son…)',list:'rels'}]},async v=>{await put('members',{id:uid(),name:v[0],rel:v[1],folders:DEF.slice()});await load();render();queueSync()})
  else if(a==='editm')dlg({title:'Edit details',fields:[{label:'Name',val:m.name},{label:'Relation',val:m.rel,list:'rels'}]},async v=>{m.name=v[0];m.rel=v[1];await put('members',m);render();queueSync()})
  else if(a==='addf')dlg({title:'New folder',fields:[{label:'Folder name'}]},async v=>{if(m.folders.includes(v[0]))return toast('That folder already exists');m.folders.push(v[0]);await put('members',m);render();queueSync()})
- else if(a==='delf')dlg({title:'Delete folder?',msg:'This deletes “'+S.f+'” and its '+cnt(m.id,S.f)+' files from this phone.',ok:'Delete',danger:1},async()=>{for(const f of S.files.filter(x=>x.m===m.id&&x.folder===S.f))await rmFile(f.id);m.folders=m.folders.filter(x=>x!==S.f);await put('members',m);S.f=null;await load();render();queueSync()})
- else if(a==='delm')dlg({title:'Delete '+m.name+'?',msg:'All '+cnt(m.id)+' files of this member will be deleted from this phone.',ok:'Delete',danger:1},async()=>{for(const f of S.files.filter(x=>x.m===m.id))await rmFile(f.id);await del('members',m.id);S.m=null;await load();render();queueSync()})};
+ else if(a==='delf')dlg({title:'Delete folder?',msg:'The folder “'+S.f+'” is removed and its '+cnt(m.id,S.f)+' files move to Recently deleted (kept 30 days).',ok:'Delete',danger:1},async()=>{for(const f of S.files.filter(x=>x.m===m.id&&x.folder===S.f&&!x.deleted))await softDel(f);m.folders=m.folders.filter(x=>x!==S.f);await put('members',m);S.f=null;await load();render();queueSync()})
+ else if(a==='delm')dlg({title:'Delete '+m.name+'?',msg:'The member is removed and '+cnt(m.id)+' files move to Recently deleted (kept 30 days).',ok:'Delete',danger:1},async()=>{for(const f of S.files.filter(x=>x.m===m.id&&!x.deleted))await softDel(f);await del('members',m.id);S.m=null;await load();render();queueSync()})};
 /* files */
 async function addFiles(list){if(!list.length||!S.m||!S.f)return;for(const f of list)await put('files',{id:uid(),m:S.m,folder:S.f,name:f.name||('photo-'+Date.now()+'.jpg'),type:f.type,size:f.size,date:Date.now(),blob:f});await load();render();toast(list.length+' file'+(list.length>1?'s':'')+' added');queueSync()}
 ['fi','fc'].forEach(i=>{$('#'+i).onchange=e=>{skipLock=false;addFiles([...e.target.files]);e.target.value=''}});
@@ -127,8 +128,8 @@ function openFile(id){const f=S.files.find(x=>x.id===id);if(!f)return;curUrl=URL
  const o=$('#ov');o.dataset.id=id;o.innerHTML='<div class="vh"><button data-v="close" aria-label="Close">←</button><b>'+esc(f.name)+'</b></div><div class="vb">'+body+'</div><div class="va"><button class="btn" data-v="dl">Download</button><button class="btn ghost" data-v="rn">Rename</button><button class="btn ghost bad2" data-v="del">Delete</button></div>';o.style.display='flex'}
 $('#ov').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;const f=S.files.find(x=>x.id===$('#ov').dataset.id),v=b.dataset.v;
  if(v==='close')closeV();else if(v==='dl')save(f.name,f.blob)
- else if(v==='rn')dlg({title:'Rename file',fields:[{label:'File name',val:f.name}]},async n=>{const x=(f.name.match(/\.[A-Za-z0-9]+$/)||[''])[0];f.name=/\.[A-Za-z0-9]+$/.test(n[0])?n[0]:n[0]+x;await put('files',f);$('#ov .vh b').textContent=f.name;render();queueSync()})
- else if(v==='del')dlg({title:'Delete this file?',msg:f.name,ok:'Delete',danger:1},async()=>{await rmFile(f.id);closeV();await load();render();queueSync()})};
+ else if(v==='rn')dlg({title:'Rename file',fields:[{label:'File name',val:f.name}]},async n=>{const x=(f.name.match(/\.[A-Za-z0-9]+$/)||[''])[0];f.name=/\.[A-Za-z0-9]+$/.test(n[0])?n[0]:n[0]+x;f.mt=Date.now();await put('files',f);$('#ov .vh b').textContent=f.name;render();queueSync()})
+ else if(v==='del')dlg({title:'Are you sure?',msg:'“'+f.name+'” moves to Recently deleted. You can restore it for 30 days, and a copy stays in your Drive backup.',ok:'Delete',danger:1},async()=>{await softDel(f);closeV();await load();render();queueSync()})};
 async function save(name,blob){if(DL){try{await DL.save({filename:name,data:blob});toast('Saved')}catch(e){const c=e&&e.code;toast(c==='declined'?'Cancelled':c==='rejected_extension'?'This file type can’t be saved from here':'Couldn’t save the file')}}
  else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove()}}
 /* backup */
@@ -159,7 +160,7 @@ async function upCreate(name,blob,type){const m=mp({name:name,parents:['appDataF
 async function upUpdate(id,blob,type){return gd(UP+'/'+id+'?uploadType=media',{method:'PATCH',headers:{'Content-Type':type},body:blob})}
 async function pull(rem){const ix=rem.find(x=>x.name==='index.json');if(!ix)return 0;const j=await(await gd(DAPI+'/files/'+ix.id+'?alt=media')).json();let n=0;
  for(const m of j.members||[]){const l=S.members.find(x=>x.id===m.id);if(!l){await put('members',m)}else{const u=[...new Set(l.folders.concat(m.folders||[]))];if(u.length!==l.folders.length){l.folders=u;await put('members',l)}}}
- for(const f of j.files||[]){if(S.files.some(x=>x.id===f.id)||S.del.includes(f.id))continue;const r=rem.find(x=>x.name==='f_'+f.id);if(!r)continue;setSt('☁ Restoring '+(n+1)+'…');const b=await(await gd(DAPI+'/files/'+r.id+'?alt=media')).blob();f.blob=new Blob([b],{type:f.type});await put('files',f);n++}
+ for(const f of j.files||[]){if(S.del.includes(f.id))continue;const l=S.files.find(x=>x.id===f.id);if(l){if((f.mt||0)>(l.mt||0)){l.name=f.name;l.folder=f.folder;l.m=f.m;l.mn=f.mn;l.deleted=f.deleted;l.mt=f.mt;await put('files',l)}continue}const r=rem.find(x=>x.name==='f_'+f.id);if(!r)continue;setSt('☁ Restoring '+(n+1)+'…');const b=await(await gd(DAPI+'/files/'+r.id+'?alt=media')).blob();f.blob=new Blob([b],{type:f.type});await put('files',f);n++}
  await load();return n}
 async function push(rem){const have=new Set(rem.map(x=>x.name)),todo=S.files.filter(f=>!have.has('f_'+f.id));let i=0;
  for(const f of todo){setSt('☁ Backing up '+(++i)+'/'+todo.length+'…');await upCreate('f_'+f.id,f.blob,f.type)}
@@ -180,15 +181,37 @@ async function connect(){try{setSt('☁ Connecting…');await getToken()}catch(e
  catch(e){S.drive=false;await setMeta('drive',false);toast('Couldn’t reach Google Drive')}
  syncing=false;render()}
 function drive(){if(!S.drive)connect();else sync(true)}
-async function drivePull(){try{await getToken();const rem=await listRemote();const n=await pull(rem);render();toast(n?'Restored '+n+' files':'Nothing new in Drive')}catch(e){toast('Couldn’t reach Google Drive')}}
+async function drivePull(){try{await getToken();const rem=await listRemote();const n=await pull(rem);render();const t=S.files.filter(x=>x.deleted).length;if(t)dlg({title:'Bring back deleted files?',msg:t+' file'+(t>1?'s are':' is')+' in Recently deleted. Restore '+(t>1?'them':'it')+' to the folders?',ok:'Restore'},async()=>{await restoreAllNow();render();queueSync()});else toast(n?'Restored '+n+' files':'Nothing new in Drive')}catch(e){toast('Couldn’t reach Google Drive')}}
 function driveOff(){dlg({title:'Turn off Drive backup?',msg:'Auto backup stops. Your files stay on this phone and in Drive.',ok:'Turn off',danger:1},async()=>{S.drive=false;await setMeta('drive',false);render()})}
 function driveBox(){return S.drive?'<p style="color:var(--mut);margin:0 0 12px" data-st="1">'+esc(st||'☁ Drive backup is on')+'</p><button class="btn" style="width:100%;margin-bottom:10px" data-a="drv">Back up now</button><button class="btn ghost" style="width:100%;margin-bottom:10px" data-a="drpull">Restore from Drive</button><button class="btn ghost bad2" style="width:100%" data-a="droff">Turn off Drive backup</button>':'<p style="color:var(--mut);margin:0 0 12px">Keep an automatic copy of your documents in your own Google Drive. Only Almari can see it.</p><button class="btn" style="width:100%" data-a="drv">Sign in with Google</button>'}
 async function rmFile(id){await del('files',id);S.del.push(id);await setMeta('del',S.del)}
 function askDrive(){const d=$('#dlg');d.innerHTML='<div class="box"><h3>Back up your documents?</h3><p>Sign in with Google to keep a safe copy in your own Google Drive. It updates by itself whenever you add or change something. Your files stay on this phone too.</p><button class="btn" style="width:100%;margin-bottom:10px" data-d="g">Sign in with Google</button><button class="btn ghost" style="width:100%" data-d="l">Use on this phone only</button></div>';d.style.display='flex';
  d.onclick=async e=>{const b=e.target.closest('[data-d]');if(!b)return;d.style.display='none';S.asked=true;await setMeta('asked',true);if(b.dataset.d==='g')connect()}}
-function afterUnlock(){if(!S.asked&&S.members.length)askDrive();else if(S.drive){if(okTok())sync('quiet');else getToken().then(()=>sync('quiet')).catch(needAuth)}}
+function afterUnlock(){purge().then(()=>{if(S.drive)queueSync()});if(!S.asked&&S.members.length)askDrive();else if(S.drive){if(okTok())sync('quiet');else getToken().then(()=>sync('quiet')).catch(needAuth)}}
 loadGIS().catch(()=>{});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* Recently deleted */
+const ftIcon=f=>(f.type||'').startsWith('image/')?'🖼️':f.type==='application/pdf'?'📄':'📎';
+async function softDel(f){const m=S.members.find(x=>x.id===f.m);f.deleted=Date.now();f.mt=f.deleted;f.mn=m?m.name:(f.mn||'');await put('files',f)}
+async function restoreFile(f){let m=S.members.find(x=>x.id===f.m);if(!m){m={id:f.m,name:f.mn||'Restored',rel:'',folders:DEF.slice()};await put('members',m);S.members.push(m)}
+ if(!m.folders.includes(f.folder)){m.folders.push(f.folder);await put('members',m)}
+ delete f.deleted;f.mt=Date.now();await put('files',f)}
+async function restoreAllNow(){for(const f of S.files.filter(x=>x.deleted))await restoreFile(f);await load()}
+async function purge(){const old=Date.now()-30*864e5,x=S.files.filter(f=>f.deleted&&f.deleted<old);if(!x.length)return;for(const f of x)await rmFile(f.id);await load();render()}
+function trashView(){const fs=S.files.filter(x=>x.deleted).sort((a,b)=>b.deleted-a.deleted);
+ let h=hdr('Recently deleted',1)+'<p style="color:var(--mut);margin:0 0 14px">Deleted files stay here for 30 days, and a copy stays in your Drive backup. Tap a file to restore it.</p>';
+ if(!fs.length)return h+'<div class="empty">Nothing here.</div>';
+ h+='<div class="row"><button class="btn" data-a="tall">Restore all</button><button class="btn ghost bad2" data-a="tempty">Empty</button></div>';
+ return h+fs.map(f=>{const d=Math.max(0,30-Math.floor((Date.now()-f.deleted)/864e5)),mm=S.members.find(x=>x.id===f.m);
+  return '<button class="fr" data-a="tfile" data-id="'+f.id+'"><span class="t">'+ftIcon(f)+'</span><div><b>'+esc(f.name)+'</b><small>'+esc((mm?mm.name:(f.mn||'Member'))+' · '+f.folder)+' · '+d+' days left</small></div></button>'}).join('')}
+function trashFile(id){const f=S.files.find(x=>x.id===id);if(!f)return;const d=$('#dlg');
+ d.innerHTML='<div class="box"><h3>'+esc(f.name)+'</h3><p>Restore it to its folder, or delete it forever (this also removes the Drive copy).</p><button class="btn" style="width:100%;margin-bottom:10px" data-d="r">Restore</button><button class="btn ghost bad2" style="width:100%;margin-bottom:10px" data-d="x">Delete forever</button><button class="btn ghost" style="width:100%" data-d="c">Cancel</button></div>';d.style.display='flex';
+ d.onclick=async e=>{const b=e.target.closest('[data-d]');if(!b&&e.target!==d)return;d.style.display='none';if(!b)return;const k=b.dataset.d;
+  if(k==='r'){await restoreFile(f);await load();render();queueSync();toast('Restored')}
+  else if(k==='x')dlg({title:'Delete forever?',msg:'This cannot be undone. The Drive copy is removed too.',ok:'Delete forever',danger:1},async()=>{await rmFile(f.id);await load();render();queueSync()})}}
+function restoreAll(){const t=S.files.filter(x=>x.deleted).length;dlg({title:'Restore all?',msg:t+' file'+(t>1?'s':'')+' will go back to their folders.',ok:'Restore'},async()=>{await restoreAllNow();render();queueSync();toast('Restored')})}
+function emptyTrash(){const t=S.files.filter(x=>x.deleted).length;dlg({title:'Empty Recently deleted?',msg:t+' file'+(t>1?'s':'')+' will be deleted forever, including the Drive copy.',ok:'Delete forever',danger:1},async()=>{for(const f of S.files.filter(x=>x.deleted))await rmFile(f.id);await load();render();queueSync()})}
 
 /* boot */
 (async()=>{try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
